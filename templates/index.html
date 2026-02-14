@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>KusoBatch V2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .anime-card:hover { transform: translateY(-5px); }
+        .custom-scroll::-webkit-scrollbar { width: 6px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #4B5563; border-radius: 4px; }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 font-sans min-h-screen">
+
+    <div class="sticky top-0 z-40 bg-gray-900/95 backdrop-blur border-b border-gray-800 shadow-xl pb-4">
+        <div class="container mx-auto px-4 pt-4">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-2 cursor-pointer" onclick="resetAndLoad()">
+                    <span class="text-3xl">🌌</span>
+                    <h1 class="text-2xl font-bold text-white">Kuso<span class="text-indigo-500">Universe</span></h1>
+                </div>
+
+                <div class="flex flex-wrap gap-2 w-full md:w-auto items-center">
+                    
+                    <input type="text" id="searchInput" placeholder="Cari Judul..." 
+                        class="bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm text-white w-full md:w-48 focus:ring-2 focus:ring-indigo-500"
+                        onkeyup="debounceSearch()">
+                    
+                    <select id="genreSelect" onchange="resetAndLoad()"
+                        class="bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm text-white cursor-pointer w-1/2 md:w-auto">
+                        <option value="">Semua Genre</option>
+                    </select>
+
+                    <select id="seasonSelect" onchange="resetAndLoad()"
+                        class="bg-gray-800 border border-gray-700 rounded-lg p-2 text-sm text-white cursor-pointer w-1/2 md:w-auto">
+                        <option value="">Semua Musim</option>
+                    </select>
+
+                    <div class="flex bg-gray-800 rounded-lg p-1 border border-gray-700 gap-1">
+    
+                        <button onclick="setSort('latest')" id="btn-latest" title="Urut Tanggal (Update Harian)"
+                            class="px-3 py-1.5 rounded text-xs font-bold transition bg-gray-700 text-gray-400 hover:text-white">
+                            📅 Baru
+                        </button>
+
+                        <button onclick="setSort('hybrid')" id="btn-hybrid" title="Terbaru tapi Rating Tinggi Dulu"
+                            class="px-3 py-1.5 rounded text-xs font-bold transition bg-indigo-600 text-white shadow-lg border border-indigo-500">
+                            🔥 Hot New
+                        </button>
+
+                        <button onclick="setSort('rating')" id="btn-rating" title="Rating Tertinggi Sepanjang Masa"
+                            class="px-3 py-1.5 rounded text-xs font-bold transition bg-gray-700 text-gray-400 hover:text-white">
+                            ⭐ Legenda
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 py-6">
+        <div id="loading" class="hidden text-center py-10">
+            <div class="inline-block animate-spin rounded-full h-10 w-10 border-t-4 border-b-4 border-indigo-500"></div>
+        </div>
+
+        <div id="anime-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6"></div>
+
+        <div class="flex justify-center mt-10 gap-4 pb-10">
+            <button onclick="changePage(-1)" class="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded text-white border border-gray-700">← Prev</button>
+            <span id="pageInfo" class="py-2 text-gray-400 font-mono">Page 1</span>
+            <button onclick="changePage(1)" class="bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded text-white border border-gray-700">Next →</button>
+        </div>
+    </div>
+
+    <div id="detailModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/90 backdrop-blur-sm p-4" onclick="closeModal(event)">
+        <div class="bg-gray-800 w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row max-h-[90vh] border border-gray-700" onclick="event.stopPropagation()">
+            <div class="w-full md:w-1/3 h-64 md:h-auto relative bg-black">
+                <img id="modalImg" src="" class="w-full h-full object-cover opacity-90">
+                <div id="modalScoreBadge" class="absolute top-4 left-4 text-white text-lg font-bold px-3 py-1 rounded shadow-lg bg-green-600">★ 0.0</div>
+            </div>
+            <div class="w-full md:w-2/3 p-6 flex flex-col overflow-y-auto custom-scroll">
+                <div class="flex justify-between items-start mb-4">
+                    <h2 id="modalTitle" class="text-2xl font-bold text-white leading-tight">Judul</h2>
+                    <button onclick="closeModalDirect()" class="text-gray-400 hover:text-white text-3xl">&times;</button>
+                </div>
+                <div class="flex flex-wrap gap-2 mb-6 text-xs font-bold uppercase tracking-wider">
+                    <span id="modalSeason" class="bg-indigo-900 text-indigo-200 px-2 py-1 rounded border border-indigo-700">SEASON</span>
+                    <span id="modalStatus" class="bg-gray-700 text-gray-200 px-2 py-1 rounded border border-gray-600">STATUS</span>
+                    <span id="modalEps" class="bg-gray-700 text-gray-200 px-2 py-1 rounded border border-gray-600">EPS</span>
+                </div>
+                <div class="bg-gray-900/50 p-4 rounded-lg border border-gray-700 mb-6 flex-grow">
+                    <p id="modalSynopsis" class="text-gray-300 text-sm leading-relaxed whitespace-pre-line">Sinopsis...</p>
+                </div>
+                <a id="modalLink" href="#" target="_blank" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 px-4 rounded-xl text-center transition shadow-lg flex items-center justify-center gap-2">
+                    <span>📥</span> Download di Kusonime
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let currentSort = 'latest';
+        let searchTimeout;
+
+        function getScoreColor(score) {
+            const num = parseFloat(score);
+            if (isNaN(num)) return 'bg-gray-600';
+            if (num >= 8.0) return 'bg-green-600'; // Masterpiece
+            if (num >= 7.0) return 'bg-yellow-600'; // Good
+            return 'bg-red-600'; // Bad
+        }
+
+        // --- INIT FILTERS ---
+        async function loadFilters() {
+            // Load Genres
+            const resG = await fetch('/api/genres');
+            const genres = await resG.json();
+            const selG = document.getElementById('genreSelect');
+            genres.forEach(g => selG.innerHTML += `<option value="${g.id}">${g.name} (${g.count})</option>`);
+
+            // Load Seasons (BARU)
+            const resS = await fetch('/api/seasons');
+            const seasons = await resS.json();
+            const selS = document.getElementById('seasonSelect');
+            seasons.forEach(s => {
+                // Tampilkan hanya jika nama season valid (minimal 4 huruf)
+                if(s.season && s.season.length > 3) {
+                    selS.innerHTML += `<option value="${s.season}">${s.season} (${s.count})</option>`;
+                }
+            });
+        }
+
+        // --- MAIN LOADER ---
+        async function loadData() {
+            const grid = document.getElementById('anime-grid');
+            const loading = document.getElementById('loading');
+            loading.classList.remove('hidden');
+            grid.innerHTML = '';
+
+            const params = new URLSearchParams({
+                page: currentPage,
+                search: document.getElementById('searchInput').value,
+                genre: document.getElementById('genreSelect').value,
+                season: document.getElementById('seasonSelect').value, // Kirim parameter Season
+                sort: currentSort
+            });
+
+            try {
+                const res = await fetch(`/api/animes?${params}`);
+                const data = await res.json();
+
+                if (data.length === 0) {
+                    grid.innerHTML = `<div class="col-span-full text-center text-gray-500 py-20">Tidak ada data.</div>`;
+                    loading.classList.add('hidden');
+                    return;
+                }
+
+                data.forEach(anime => {
+                    const color = getScoreColor(anime.score);
+                    const seasonLabel = anime.season ? anime.season : "Unknown";
+
+                    // --- LOGIKA BADGE GENRE (BARU) ---
+                    // 1. Pecah text "Action, Comedy" jadi array ["Action", "Comedy"]
+                    const rawGenres = (anime.genre_string || '').split(',');
+                    
+                    // 2. Ambil maksimal 2-3 genre saja biar rapi
+                    const displayGenres = rawGenres.slice(0, 2); 
+                    
+                    // 3. Bikin HTML Badges
+                    let genreBadgesHTML = '<div class="flex flex-wrap gap-1 mb-2">';
+                    
+                    displayGenres.forEach(g => {
+                        const genreName = g.trim();
+                        if (genreName) {
+                            // Desain Badge: Background ungu gelap, tulisan terang, border tipis
+                            genreBadgesHTML += `
+                                <span class="bg-indigo-500/20 text-indigo-200 border border-indigo-500/30 text-[10px] font-medium px-1.5 py-0.5 rounded">
+                                    ${genreName}
+                                </span>
+                            `;
+                        }
+                    });
+
+                    // Kalau genrenya lebih dari 2, tambah tulisan "+X"
+                    if (rawGenres.length > 2) {
+                        genreBadgesHTML += `<span class="text-[10px] text-gray-500 self-center">+${rawGenres.length - 2}</span>`;
+                    }
+                    genreBadgesHTML += '</div>';
+                    // ----------------------------------
+
+                    const card = `
+                        <div onclick='openModal(${JSON.stringify(anime).replace(/'/g, "&#39;")})' 
+                             class="anime-card cursor-pointer bg-gray-800 rounded-xl overflow-hidden shadow-lg border border-gray-700 group relative transition-all duration-300 hover:scale-[1.02] hover:border-gray-500">
+                            
+                            <div class="relative aspect-[3/4] overflow-hidden">
+                                ${anime.is_bd ? '<span class="absolute top-2 left-2 bg-purple-600 text-white text-[10px] font-bold px-2 py-0.5 rounded z-10 shadow-md">BD</span>' : ''}
+                                <div class="absolute top-2 right-2 ${color} text-white text-xs font-bold px-2 py-1 rounded shadow-md z-10">★ ${anime.score}</div>
+                                <img src="${anime.cover_url}" class="w-full h-full object-cover group-hover:scale-110 transition duration-700" loading="lazy">
+                                
+                                <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition duration-300 bg-black/50 backdrop-blur-[2px]">
+                                    <span class="bg-white/20 text-white px-4 py-1.5 rounded-full text-xs font-bold border border-white/30 shadow-lg hover:bg-white/30 transition">
+                                        Lihat Detail
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="p-3">
+                                <h3 class="text-sm font-bold text-gray-100 line-clamp-1 mb-1.5 leading-tight group-hover:text-blue-400 transition" title="${anime.title}">
+                                    ${anime.title}
+                                </h3>
+                                
+                                ${genreBadgesHTML}
+
+                                <div class="flex justify-between items-center text-[10px] font-bold border-t border-gray-700 pt-2 mt-auto">
+                                    <span class="text-gray-400 truncate max-w-[50%]">${seasonLabel}</span>
+                                    <span class="${anime.status.includes('Completed') ? 'text-green-400 bg-green-400/10 px-1.5 py-0.5 rounded' : 'text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded'}">
+                                        ${anime.status.replace('Completed', 'Tamat').replace('Ongoing', 'Jalan')}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    grid.innerHTML += card;
+                });
+                document.getElementById('pageInfo').innerText = `Page ${currentPage}`;
+            } catch (e) { console.error(e); } 
+            finally { loading.classList.add('hidden'); }
+        }
+
+        // --- MODAL & UTILS ---
+        function openModal(anime) {
+            const modal = document.getElementById('detailModal');
+            document.getElementById('modalImg').src = anime.cover_url;
+            document.getElementById('modalTitle').innerText = anime.title;
+            document.getElementById('modalScoreBadge').innerText = `★ ${anime.score}`;
+            document.getElementById('modalScoreBadge').className = `absolute top-4 left-4 text-white text-lg font-bold px-3 py-1 rounded shadow-lg ${getScoreColor(anime.score)}`;
+            
+            document.getElementById('modalSeason').innerText = anime.season || "Unknown";
+            document.getElementById('modalStatus').innerText = anime.status;
+            document.getElementById('modalEps').innerText = `${anime.total_episode} Eps`;
+            document.getElementById('modalSynopsis').innerText = anime.synopsis;
+            document.getElementById('modalLink').href = anime.url_link;
+
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+        function closeModalDirect() { document.getElementById('detailModal').classList.add('hidden'); document.body.style.overflow = 'auto'; }
+        function closeModal(e) { if (e.target.id === 'detailModal') closeModalDirect(); }
+        
+        // --- CONTROLS ---
+        function setSort(mode) {
+            currentSort = mode;
+            
+            // Reset semua tombol jadi abu-abu dulu
+            const baseClass = "px-3 py-1.5 rounded text-xs font-bold transition bg-gray-700 text-gray-400 hover:text-white border border-transparent";
+            document.getElementById('btn-latest').className = baseClass;
+            document.getElementById('btn-hybrid').className = baseClass;
+            document.getElementById('btn-rating').className = baseClass;
+
+            // Warnai tombol yang aktif
+            if (mode === 'latest') {
+                document.getElementById('btn-latest').className = "px-3 py-1.5 rounded text-xs font-bold transition bg-blue-600 text-white shadow border border-blue-400";
+            } else if (mode === 'hybrid') {
+                // Tombol Spesial Pilihan Anda
+                document.getElementById('btn-hybrid').className = "px-3 py-1.5 rounded text-xs font-bold transition bg-orange-600 text-white shadow border border-orange-400";
+            } else if (mode === 'rating') {
+                document.getElementById('btn-rating').className = "px-3 py-1.5 rounded text-xs font-bold transition bg-yellow-600 text-white shadow border border-yellow-400";
+            }
+            
+            resetAndLoad();
+        }
+        function changePage(d) { if (currentPage + d < 1) return; currentPage += d; loadData(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        function resetAndLoad() { currentPage = 1; loadData(); }
+        function debounceSearch() { clearTimeout(searchTimeout); searchTimeout = setTimeout(resetAndLoad, 500); }
+
+        loadFilters();
+        loadData();
+    </script>
+</body>
+</html>
